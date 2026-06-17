@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             if (!empty($laps[$i]) && !empty($durations[$i])) {
                 $pitStops[] = [
                     'lap_number' => intval($laps[$i]),
-                    'duration' => floatval($durations[$i]),
+                    'duration' => floatval(str_replace(',', '.', $durations[$i])),
                     'tyre_type' => trim($tyres[$i])
                 ];
             }
@@ -186,7 +186,7 @@ require_once 'includes/header.php';
                             <?php foreach ($currentPitStops as $ps): ?>
                                 <tr>
                                     <td><input type="number" name="lap_number[]" class="form-control" value="<?php echo htmlspecialchars($ps['lap_number']); ?>" min="1" required></td>
-                                    <td><input type="number" name="duration[]" class="form-control" value="<?php echo htmlspecialchars($ps['duration']); ?>" step="0.001" min="0" required></td>
+                                    <td><input type="text" name="duration[]" class="form-control" value="<?php echo htmlspecialchars($ps['duration']); ?>" placeholder="Vd: 2.5 hay 2,5" required></td>
                                     <td>
                                         <select name="tyre_type[]" class="form-control">
                                             <option value="Soft" <?php echo $ps['tyre_type'] === 'Soft' ? 'selected' : ''; ?>>Soft</option>
@@ -228,7 +228,7 @@ require_once 'includes/header.php';
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td><input type="number" name="lap_number[]" class="form-control" placeholder="Vd: 15" min="1" required></td>
-                <td><input type="number" name="duration[]" class="form-control" placeholder="Vd: 2.5" step="0.001" min="0" required></td>
+                <td><input type="text" name="duration[]" class="form-control" placeholder="Vd: 2.5 hay 2,5" required></td>
                 <td>
                     <select name="tyre_type[]" class="form-control">
                         <option value="Soft">Soft</option>

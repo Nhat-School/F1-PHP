@@ -115,6 +115,90 @@ BEGIN
 END //
 
 -- ----------------------------------------------------------
+-- TRIGGER: Validate pit_stop format Before INSERT
+-- ----------------------------------------------------------
+DROP TRIGGER IF EXISTS trg_validate_pitstop_insert;
+CREATE TRIGGER trg_validate_pitstop_insert
+BEFORE INSERT ON `pit_stop`
+FOR EACH ROW
+BEGIN
+    DECLARE v_stage_laps INT;
+
+    SELECT number_laps INTO v_stage_laps FROM stage WHERE id = NEW.stage_id;
+    
+    IF NEW.lap_number <= 0 OR NEW.lap_number > v_stage_laps THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Lỗi: Vòng đua pit-stop không hợp lệ (phải > 0 và <= số vòng của chặng)!';
+    END IF;
+
+    IF NEW.duration <= 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Lỗi: Thời gian pit-stop phải lớn hơn 0!';
+    END IF;
+END //
+
+-- ----------------------------------------------------------
+-- TRIGGER: Validate pit_stop format Before UPDATE
+-- ----------------------------------------------------------
+DROP TRIGGER IF EXISTS trg_validate_pitstop_update;
+CREATE TRIGGER trg_validate_pitstop_update
+BEFORE UPDATE ON `pit_stop`
+FOR EACH ROW
+BEGIN
+    DECLARE v_stage_laps INT;
+
+    SELECT number_laps INTO v_stage_laps FROM stage WHERE id = NEW.stage_id;
+    
+    IF NEW.lap_number <= 0 OR NEW.lap_number > v_stage_laps THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Lỗi: Vòng đua pit-stop không hợp lệ (phải > 0 và <= số vòng của chặng)!';
+    END IF;
+
+    IF NEW.duration <= 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Lỗi: Thời gian pit-stop phải lớn hơn 0!';
+    END IF;
+END //
+
+-- ----------------------------------------------------------
+-- TRIGGER: Validate penalty format Before INSERT
+-- ----------------------------------------------------------
+DROP TRIGGER IF EXISTS trg_validate_penalty_insert;
+CREATE TRIGGER trg_validate_penalty_insert
+BEFORE INSERT ON `penalty`
+FOR EACH ROW
+BEGIN
+    DECLARE v_stage_laps INT;
+
+    SELECT number_laps INTO v_stage_laps FROM stage WHERE id = NEW.stage_id;
+    
+    IF NEW.lap_number <= 0 OR NEW.lap_number > v_stage_laps THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Lỗi: Vòng đua bị phạt không hợp lệ (phải > 0 và <= số vòng của chặng)!';
+    END IF;
+
+    IF NEW.penalty_time <= 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Lỗi: Thời gian phạt phải lớn hơn 0!';
+    END IF;
+END //
+
+-- ----------------------------------------------------------
+-- TRIGGER: Validate penalty format Before UPDATE
+-- ----------------------------------------------------------
+DROP TRIGGER IF EXISTS trg_validate_penalty_update;
+CREATE TRIGGER trg_validate_penalty_update
+BEFORE UPDATE ON `penalty`
+FOR EACH ROW
+BEGIN
+    DECLARE v_stage_laps INT;
+
+    SELECT number_laps INTO v_stage_laps FROM stage WHERE id = NEW.stage_id;
+    
+    IF NEW.lap_number <= 0 OR NEW.lap_number > v_stage_laps THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Lỗi: Vòng đua bị phạt không hợp lệ (phải > 0 và <= số vòng của chặng)!';
+    END IF;
+
+    IF NEW.penalty_time <= 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Lỗi: Thời gian phạt phải lớn hơn 0!';
+    END IF;
+END //
+
+-- ----------------------------------------------------------
 -- STORED PROCEDURE: sp_register_racer
 -- Handles RBAC, validation, and inserting the registration
 -- ----------------------------------------------------------
