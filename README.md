@@ -43,7 +43,7 @@ Hệ thống sử dụng các Composite Index (Chỉ mục kép) để tối ưu
 - `sp_register_racer`: Xử lý đăng ký tay đua một cách nguyên tử (Atomic), kiểm tra quyền (RBAC) và các quy tắc (hết hạn hợp đồng, giới hạn 2 tay đua/đội).
 - `sp_save_results`: Sử dụng định dạng **JSON** để cập nhật hàng loạt kết quả đua trong một giao dịch duy nhất.
 - `sp_manage_pitstops`: Xử lý việc cập nhật và lưu trữ hàng loạt thông tin pit-stop đảm bảo tính toàn vẹn dữ liệu.
-- `sp_add_penalty`: Đóng gói logic thêm lỗi phạt độc lập, xác thực quyền truy cập trước khi thực thi.
+- `sp_manage_penalties`: Xử lý việc cập nhật và lưu trữ hàng loạt thông tin phạt bằng JSON.
 
 ### 4. Triggers (Trình kích hoạt tự động)
 - `trg_assign_score`: Tự động tính toán điểm số dựa trên thứ hạng (1st: 25pts, 2nd: 18pts,...) ngay khi lưu kết quả.

@@ -327,24 +327,38 @@ BEGIN
 END //
 
 -- ----------------------------------------------------------
--- STORED PROCEDURE: sp_add_penalty
+-- STORED PROCEDURE: sp_manage_penalties
 -- ----------------------------------------------------------
-DROP PROCEDURE IF EXISTS sp_add_penalty;
-CREATE PROCEDURE sp_add_penalty(
+DROP PROCEDURE IF EXISTS sp_manage_penalties;
+CREATE PROCEDURE sp_manage_penalties(
     IN p_user_role VARCHAR(20),
     IN p_stage_id INT,
     IN p_contract_id INT,
-    IN p_lap_number INT,
-    IN p_penalty_time DECIMAL(8,3),
-    IN p_reason VARCHAR(255)
+    IN p_penalties_json JSON
 )
 BEGIN
     IF p_user_role != 'admin' AND p_user_role != 'staff' THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Lỗi bảo mật DBMS: Bạn không có quyền!';
     END IF;
 
-    INSERT INTO penalty (stage_id, contract_id, lap_number, penalty_time, reason)
-    VALUES (p_stage_id, p_contract_id, p_lap_number, p_penalty_time, p_reason);
+    START TRANSACTION;
+    
+    DELETE FROM penalty WHERE stage_id = p_stage_id AND contract_id = p_contract_id;
+    
+    IF p_penalties_json IS NOT NULL AND JSON_LENGTH(p_penalties_json) > 0 THEN
+        INSERT INTO penalty (stage_id, contract_id, lap_number, penalty_time, reason)
+        SELECT p_stage_id, p_contract_id, lap_number, penalty_time, reason
+        FROM JSON_TABLE(
+          p_penalties_json,
+          '$[*]' COLUMNS (  
+            lap_number INT PATH '$.lap_number',
+            penalty_time DECIMAL(8,3) PATH '$.penalty_time',
+            reason VARCHAR(255) PATH '$.reason'
+          )
+        ) AS jt;
+    END IF;
+    
+    COMMIT;
 END //
 
 DELIMITER ;
