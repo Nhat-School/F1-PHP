@@ -142,3 +142,37 @@ CREATE TABLE IF NOT EXISTS `result` (
     UNIQUE KEY `unique_result` (`stage_id`, `contract_id`),
     INDEX `idx_stage_rank` (`stage_id`, `finish_rank`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------
+-- 10. Pit Stop
+-- ----------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `pit_stop` (
+    `id`          INT AUTO_INCREMENT PRIMARY KEY,
+    `stage_id`    INT NOT NULL,
+    `contract_id` INT NOT NULL,
+    `lap_number`  INT NOT NULL,
+    `duration`    DECIMAL(8,3) NOT NULL,
+    `tyre_type`   VARCHAR(50),
+    FOREIGN KEY (`stage_id`) REFERENCES `stage`(`id`)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (`contract_id`) REFERENCES `contract`(`id`)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    INDEX `idx_pit_stop_search` (`stage_id`, `contract_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------
+-- 11. Penalty
+-- ----------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `penalty` (
+    `id`           INT AUTO_INCREMENT PRIMARY KEY,
+    `stage_id`     INT NOT NULL,
+    `contract_id`  INT NOT NULL,
+    `lap_number`   INT NOT NULL,
+    `penalty_time` DECIMAL(8,3) NOT NULL,
+    `reason`       VARCHAR(255),
+    FOREIGN KEY (`stage_id`) REFERENCES `stage`(`id`)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (`contract_id`) REFERENCES `contract`(`id`)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    INDEX `idx_penalty_search` (`stage_id`, `contract_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

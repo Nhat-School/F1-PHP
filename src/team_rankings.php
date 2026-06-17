@@ -76,8 +76,10 @@ if ($selectedStage) {
                 COALESCE(SUM(
                     CASE WHEN res.finish_time IS NOT NULL AND res.finish_time != ''
                     THEN TIME_TO_SEC(res.finish_time) ELSE 0 END
-                ), 0) as stage_total_time
-            FROM result res
+                ), 0) as stage_total_time,
+                COALESCE(SUM(res.total_penalty_seconds), 0) as stage_total_penalty,
+                COALESCE(SUM(res.total_pit_stops), 0) as stage_total_pit_stops
+            FROM vw_stage_results res
             JOIN contract c ON res.contract_id = c.id
             JOIN racer r ON c.racer_id = r.id
             JOIN stage s ON res.stage_id = s.id
@@ -203,6 +205,8 @@ require_once 'includes/header.php';
                             <th>Chặng đua</th>
                             <th>Tổng điểm chặng</th>
                             <th>Chi tiết tay đua</th>
+                            <th>Pit-stops</th>
+                            <th>Phạt</th>
                             <th>Tổng thời gian</th>
                         </tr>
                     </thead>
@@ -219,6 +223,14 @@ require_once 'includes/header.php';
                                 <td><?php echo htmlspecialchars($detail['stage_name']); ?></td>
                                 <td><span class="points-display"><?php echo $detail['stage_total_score']; ?></span></td>
                                 <td style="font-size: 0.85rem;"><?php echo htmlspecialchars($detail['driver_details']); ?></td>
+                                <td><?php echo $detail['stage_total_pit_stops']; ?></td>
+                                <td>
+                                    <?php if ($detail['stage_total_penalty'] > 0): ?>
+                                        <span class="badge" style="background: red;">+<?php echo $detail['stage_total_penalty']; ?>s</span>
+                                    <?php else: ?>
+                                        <span style="color: var(--text-muted);">—</span>
+                                    <?php endif; ?>
+                                </td>
                                 <td><?php echo $detailTime; ?></td>
                             </tr>
                         <?php endforeach; ?>

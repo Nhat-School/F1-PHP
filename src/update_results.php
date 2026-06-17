@@ -31,7 +31,8 @@ if ($selectedStage) {
             res.laps_completed,
             res.finish_rank,
             res.score,
-            res.status as result_status
+            res.status as result_status,
+            (SELECT SUM(penalty_time) FROM penalty WHERE stage_id = reg.stage_id AND contract_id = c.id) as total_penalty
         FROM registration reg
         JOIN contract c ON reg.contract_id = c.id
         JOIN racer r ON c.racer_id = r.id
@@ -44,8 +45,22 @@ if ($selectedStage) {
     $stmt->execute();
     $registeredRacers = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     $stmt->close();
+    
+    // Fetch all existing penalties for this stage to pass to JavaScript
+    $stmtP = $conn->prepare("SELECT contract_id, lap_number, penalty_time, reason FROM penalty WHERE stage_id = ?");
+    $stmtP->bind_param("i", $selectedStage);
+    $stmtP->execute();
+    $resP = $stmtP->get_result();
+    $existingPenalties = [];
+    while ($row = $resP->fetch_assoc()) {
+        $existingPenalties[$row['contract_id']][] = [
+            'lap' => $row['lap_number'],
+            'time' => $row['penalty_time'],
+            'reason' => $row['reason']
+        ];
+    }
+    $stmtP->close();
 }
-
 // Handle result form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'save_results') {
     $stageId = intval($_POST['stage_id']);
@@ -70,11 +85,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $otherRacers = [];
 
         for ($i = 0; $i < count($contractIds); $i++) {
+            $cid = intval($contractIds[$i]);
+            
+            // Get penalties for this contract if submitted
+            $totalPenalty = 0;
+            if (isset($_POST['penalty_time'][$cid])) {
+                foreach ($_POST['penalty_time'][$cid] as $pt) {
+                    $totalPenalty += floatval(str_replace(',', '.', $pt));
+                }
+            }
+
             $entry = [
-                'contract_id' => intval($contractIds[$i]),
+                'contract_id' => $cid,
                 'finish_time' => trim($finishTimes[$i]),
                 'laps_completed' => intval($lapsCompleted[$i]),
                 'status' => $statuses[$i],
+                'penalty_seconds' => $totalPenalty
             ];
 
             if ($entry['status'] === 'Finished' && !empty($entry['finish_time'])) {
@@ -101,7 +127,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 return ($h * 3600 + $m * 60 + $s) * 1000 + $ms;
             };
 
-            return $timeToMs($a['finish_time']) <=> $timeToMs($b['finish_time']);
+            $timeA = $timeToMs($a['finish_time']) + ($a['penalty_seconds'] * 1000);
+            $timeB = $timeToMs($b['finish_time']) + ($b['penalty_seconds'] * 1000);
+            return $timeA <=> $timeB;
         });
 
         // Assign ranks
@@ -120,6 +148,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $stmt->bind_param("siis", $role, $stageId, $userId, $jsonPayload);
         $stmt->execute();
         $stmt->close();
+        
+        // Save penalties
+        $conn->query("DELETE FROM penalty WHERE stage_id = " . intval($stageId));
+        if (isset($_POST['penalty_time'])) {
+            foreach ($_POST['penalty_time'] as $cid => $times) {
+                $laps = $_POST['penalty_lap'][$cid];
+                $reasons = $_POST['penalty_reason'][$cid];
+                for ($k = 0; $k < count($times); $k++) {
+                    if ($times[$k] !== '') {
+                        $p_time = floatval(str_replace(',', '.', $times[$k]));
+                        $p_lap = intval($laps[$k]);
+                        $p_reason = $reasons[$k];
+                        $stmtP = $conn->prepare("CALL sp_add_penalty(?, ?, ?, ?, ?, ?)");
+                        $stmtP->bind_param("siiids", $role, $stageId, $cid, $p_lap, $p_time, $p_reason);
+                        $stmtP->execute();
+                        $stmtP->close();
+                    }
+                }
+            }
+        }
 
         $message = 'Cập nhật kết quả thành công! Hệ thống SQL đã xác thực giao dịch.';
         $messageType = 'success';
@@ -131,7 +179,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 r.name as racer_name, r.driver_code,
                 t.name as team_name, t.team_code,
                 res.id as result_id, res.finish_time, res.laps_completed,
-                res.finish_rank, res.score, res.status as result_status
+                res.finish_rank, res.score, res.status as result_status,
+                (SELECT SUM(penalty_time) FROM penalty WHERE stage_id = reg.stage_id AND contract_id = c.id) as total_penalty
             FROM registration reg
             JOIN contract c ON reg.contract_id = c.id
             JOIN racer r ON c.racer_id = r.id
@@ -214,10 +263,12 @@ require_once 'includes/header.php';
                             <th>Thời gian (HH:mm:ss)</th>
                             <th>Số vòng</th>
                             <th>Trạng thái</th>
-                            <?php if ($registeredRacers[0]['result_id']): ?>
+                            <?php $hasAnyResult = !empty($registeredRacers[0]['result_id']); ?>
+                            <?php if ($hasAnyResult): ?>
                                 <th>Hạng</th>
                                 <th>Điểm</th>
                             <?php endif; ?>
+                            <th>Chi tiết</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -236,7 +287,7 @@ require_once 'includes/header.php';
                                 <td>
                                     <div class="result-input">
                                         <input type="text" name="finish_time[]" class="time-input"
-                                               placeholder="01:32:44"
+                                               placeholder="h:m:s"
                                                value="<?php echo htmlspecialchars($racer['finish_time'] ?? ''); ?>">
                                     </div>
                                 </td>
@@ -256,24 +307,32 @@ require_once 'includes/header.php';
                                         </select>
                                     </div>
                                 </td>
-                                <?php if ($racer['result_id']): ?>
+                                <?php if ($hasAnyResult): ?>
                                     <td>
-                                        <?php
-                                        $rankClass = 'rank-default';
-                                        if ($racer['finish_rank'] == 1) $rankClass = 'rank-1';
-                                        elseif ($racer['finish_rank'] == 2) $rankClass = 'rank-2';
-                                        elseif ($racer['finish_rank'] == 3) $rankClass = 'rank-3';
-                                        ?>
-                                        <?php if ($racer['finish_rank']): ?>
+                                        <?php if (!empty($racer['result_id']) && !empty($racer['finish_rank'])): ?>
+                                            <?php
+                                            $rankClass = 'rank-default';
+                                            if ($racer['finish_rank'] == 1) $rankClass = 'rank-1';
+                                            elseif ($racer['finish_rank'] == 2) $rankClass = 'rank-2';
+                                            elseif ($racer['finish_rank'] == 3) $rankClass = 'rank-3';
+                                            ?>
                                             <span class="rank-badge <?php echo $rankClass; ?>"><?php echo $racer['finish_rank']; ?></span>
                                         <?php else: ?>
                                             <span style="color: var(--text-muted);">—</span>
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <span class="points-display"><?php echo $racer['score']; ?></span>
+                                        <span class="points-display"><?php echo $racer['score'] ?? 0; ?></span>
                                     </td>
                                 <?php endif; ?>
+                                <td>
+                                    <button type="button" class="btn btn-sm btn-info" onclick="openPenaltyModal(<?php echo $racer['contract_id']; ?>, '<?php echo htmlspecialchars(addslashes($racer['racer_name'])); ?>')">
+                                        <i class="fas fa-gavel"></i> Thêm Phạt 
+                                        <?php if ($racer['total_penalty'] > 0): ?>
+                                            <span class="badge" style="background: red;">+<?php echo $racer['total_penalty']; ?>s</span>
+                                        <?php endif; ?>
+                                    </button>
+                                </td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -302,5 +361,106 @@ require_once 'includes/header.php';
         </div>
     <?php endif; ?>
 </div>
+
+<!-- Penalty Modal -->
+<div id="penaltyModal" class="modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000;">
+    <div class="modal-content" style="background: var(--bg-card); margin: 10% auto; padding: 20px; width: 50%; border-radius: 8px;">
+        <h3 id="penaltyModalTitle">Thêm phạt cho tay đua</h3>
+        <input type="hidden" id="modalContractId">
+        <table class="data-table" id="modalPenaltyTable">
+            <thead>
+                <tr>
+                    <th>Vòng (Lap)</th>
+                    <th>Thời gian phạt (Giây)</th>
+                    <th>Lý do</th>
+                    <th>Xóa</th>
+                </tr>
+            </thead>
+            <tbody>
+            </tbody>
+        </table>
+        <div style="margin-top: 15px; display: flex; gap: 10px;">
+            <button type="button" class="btn btn-info" onclick="addModalPenaltyRow()"><i class="fas fa-plus"></i> Thêm Dòng</button>
+            <button type="button" class="btn btn-success" onclick="saveModalPenalties()"><i class="fas fa-check"></i> Xác nhận</button>
+            <button type="button" class="btn btn-secondary" onclick="saveModalPenalties()"><i class="fas fa-times"></i> Đóng</button>
+        </div>
+    </div>
+</div>
+
+<div id="penaltyHiddenContainer"></div>
+
+<script>
+let tempPenalties = <?php echo isset($existingPenalties) && !empty($existingPenalties) ? json_encode($existingPenalties) : '{}'; ?>;
+
+document.addEventListener('DOMContentLoaded', function() {
+    renderHiddenPenalties();
+});
+
+function openPenaltyModal(contractId, racerName) {
+    document.getElementById('penaltyModal').style.display = 'block';
+    document.getElementById('penaltyModalTitle').innerText = 'Thêm phạt cho tay đua: ' + racerName;
+    document.getElementById('modalContractId').value = contractId;
+    
+    const tbody = document.querySelector('#modalPenaltyTable tbody');
+    tbody.innerHTML = '';
+    
+    // Load existing temp penalties for this contract
+    if (tempPenalties[contractId]) {
+        tempPenalties[contractId].forEach(p => addModalPenaltyRow(p.lap, p.time, p.reason));
+    } else {
+        addModalPenaltyRow();
+    }
+}
+
+function addModalPenaltyRow(lap = '', time = '', reason = '') {
+    const tbody = document.querySelector('#modalPenaltyTable tbody');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td><input type="number" class="form-control p-lap" min="1" value="${lap}" placeholder="Vd: 5"></td>
+        <td><input type="text" class="form-control p-time" value="${time}" placeholder="Vd: 5.0 hay 5,0"></td>
+        <td><input type="text" class="form-control p-reason" value="${reason}" placeholder="Lý do"></td>
+        <td><button type="button" class="btn btn-sm btn-danger" onclick="this.closest('tr').remove()"><i class="fas fa-trash"></i></button></td>
+    `;
+    tbody.appendChild(tr);
+}
+
+function saveModalPenalties() {
+    const contractId = document.getElementById('modalContractId').value;
+    const tbody = document.querySelector('#modalPenaltyTable tbody');
+    
+    const penalties = [];
+    tbody.querySelectorAll('tr').forEach(tr => {
+        const lap = tr.querySelector('.p-lap').value;
+        const time = tr.querySelector('.p-time').value;
+        const reason = tr.querySelector('.p-reason').value;
+        if (lap && time) {
+            penalties.push({lap, time, reason});
+        }
+    });
+    
+    tempPenalties[contractId] = penalties;
+    document.getElementById('penaltyModal').style.display = 'none';
+    
+    // Sync to hidden container for form submission
+    renderHiddenPenalties();
+}
+
+function renderHiddenPenalties() {
+    const container = document.getElementById('penaltyHiddenContainer');
+    container.innerHTML = '';
+    Object.keys(tempPenalties).forEach(cid => {
+        tempPenalties[cid].forEach(p => {
+            container.innerHTML += `
+                <input type="hidden" name="penalty_lap[${cid}][]" value="${p.lap}">
+                <input type="hidden" name="penalty_time[${cid}][]" value="${p.time}">
+                <input type="hidden" name="penalty_reason[${cid}][]" value="${p.reason}">
+            `;
+        });
+    });
+    
+    // Move the container inside the form so it gets submitted
+    document.getElementById('result-form').appendChild(container);
+}
+</script>
 
 <?php require_once 'includes/footer.php'; ?>

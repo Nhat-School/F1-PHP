@@ -207,4 +207,60 @@ BEGIN
     COMMIT;
 END //
 
+-- ----------------------------------------------------------
+-- STORED PROCEDURE: sp_manage_pitstops
+-- ----------------------------------------------------------
+DROP PROCEDURE IF EXISTS sp_manage_pitstops;
+CREATE PROCEDURE sp_manage_pitstops(
+    IN p_user_role VARCHAR(20),
+    IN p_stage_id INT,
+    IN p_contract_id INT,
+    IN p_pitstops_json JSON
+)
+BEGIN
+    IF p_user_role != 'admin' AND p_user_role != 'staff' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Lỗi bảo mật DBMS: Bạn không có quyền cật nhật!';
+    END IF;
+
+    START TRANSACTION;
+    
+    DELETE FROM pit_stop WHERE stage_id = p_stage_id AND contract_id = p_contract_id;
+    
+    IF p_pitstops_json IS NOT NULL AND JSON_LENGTH(p_pitstops_json) > 0 THEN
+        INSERT INTO pit_stop (stage_id, contract_id, lap_number, duration, tyre_type)
+        SELECT p_stage_id, p_contract_id, lap_number, duration, tyre_type
+        FROM JSON_TABLE(
+          p_pitstops_json,
+          '$[*]' COLUMNS (  
+            lap_number INT PATH '$.lap_number',
+            duration DECIMAL(8,3) PATH '$.duration',
+            tyre_type VARCHAR(50) PATH '$.tyre_type'
+          )
+        ) AS jt;
+    END IF;
+    
+    COMMIT;
+END //
+
+-- ----------------------------------------------------------
+-- STORED PROCEDURE: sp_add_penalty
+-- ----------------------------------------------------------
+DROP PROCEDURE IF EXISTS sp_add_penalty;
+CREATE PROCEDURE sp_add_penalty(
+    IN p_user_role VARCHAR(20),
+    IN p_stage_id INT,
+    IN p_contract_id INT,
+    IN p_lap_number INT,
+    IN p_penalty_time DECIMAL(8,3),
+    IN p_reason VARCHAR(255)
+)
+BEGIN
+    IF p_user_role != 'admin' AND p_user_role != 'staff' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Lỗi bảo mật DBMS: Bạn không có quyền!';
+    END IF;
+
+    INSERT INTO penalty (stage_id, contract_id, lap_number, penalty_time, reason)
+    VALUES (p_stage_id, p_contract_id, p_lap_number, p_penalty_time, p_reason);
+END //
+
 DELIMITER ;

@@ -36,6 +36,9 @@ $currentPage = basename($_SERVER['PHP_SELF']);
             <a href="update_results.php" class="nav-link <?php echo $currentPage === 'update_results.php' ? 'active' : ''; ?>">
                 <i class="fas fa-flag-checkered"></i> Kết quả
             </a>
+            <a href="manage_pitstops.php" class="nav-link <?php echo $currentPage === 'manage_pitstops.php' ? 'active' : ''; ?>">
+                <i class="fas fa-tools"></i> Quản lý Pit-stop
+            </a>
             <a href="racer_standings.php" class="nav-link <?php echo $currentPage === 'racer_standings.php' ? 'active' : ''; ?>">
                 <i class="fas fa-trophy"></i> Tay đua
             </a>

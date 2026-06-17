@@ -71,8 +71,10 @@ if ($selectedStage) {
                 res.score,
                 res.finish_time,
                 res.laps_completed,
-                res.status
-            FROM result res
+                res.status,
+                res.total_penalty_seconds,
+                res.total_pit_stops
+            FROM vw_stage_results res
             JOIN stage s ON res.stage_id = s.id
             JOIN contract c ON res.contract_id = c.id
             WHERE c.racer_id = ?
@@ -204,6 +206,8 @@ require_once 'includes/header.php';
                             <th>Thời gian</th>
                             <th>Số vòng</th>
                             <th>Trạng thái</th>
+                            <th>Pit-stops</th>
+                            <th>Phạt</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -234,6 +238,14 @@ require_once 'includes/header.php';
                                     elseif ($detail['status'] === 'Accident') { $statusClass = 'status-accident'; $statusLabel = 'Tai nạn'; }
                                     ?>
                                     <span class="status-badge <?php echo $statusClass; ?>"><?php echo $statusLabel; ?></span>
+                                </td>
+                                <td><?php echo $detail['total_pit_stops']; ?></td>
+                                <td>
+                                    <?php if ($detail['total_penalty_seconds'] > 0): ?>
+                                        <span class="badge" style="background: red;">+<?php echo $detail['total_penalty_seconds']; ?>s</span>
+                                    <?php else: ?>
+                                        <span style="color: var(--text-muted);">—</span>
+                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
