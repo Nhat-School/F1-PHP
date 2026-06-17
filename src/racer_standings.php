@@ -152,7 +152,7 @@ require_once 'includes/header.php';
                         elseif ($rank == 3) $rankClass = 'rank-3';
 
                         // Format time
-                        $totalSec = $racer['total_time_seconds'];
+                        $totalSec = (int)$racer['total_time_seconds'];
                         $hours = floor($totalSec / 3600);
                         $mins = floor(($totalSec % 3600) / 60);
                         $secs = $totalSec % 60;

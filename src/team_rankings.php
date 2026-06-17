@@ -156,7 +156,7 @@ require_once 'includes/header.php';
                         elseif ($rank == 2) $rankClass = 'rank-2';
                         elseif ($rank == 3) $rankClass = 'rank-3';
 
-                        $totalSec = $team['total_time_seconds'];
+                        $totalSec = (int)$team['total_time_seconds'];
                         $hours = floor($totalSec / 3600);
                         $mins = floor(($totalSec % 3600) / 60);
                         $secs = $totalSec % 60;
